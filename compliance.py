@@ -730,6 +730,78 @@ def _py_files(repo: Path):
             yield f
 
 
+def check_vendored_pins(repo: Path) -> CheckResult:
+    """Every file pinned in compat.json still has the bytes it was pinned at.
+
+    A repo with no compat.json, or no "vendored" section in it, passes:
+    not vendoring anything is not a fault. What is a fault is vendoring
+    and then letting the copy drift from the pin, because at that point
+    neither copy is authoritative and the one in production quietly
+    becomes the real one.
+
+    Measured precedent in this workspace: a 664KB library whose vendored
+    copy differed by 681 lines after a single day, in both directions,
+    while that library's own documentation said to pin it.
+    """
+    import hashlib
+    import json
+
+    path = repo / "compat.json"
+    if not path.exists():
+        return CheckResult(name="vendored pins (no compat.json)", passed=True,
+                           why="", fix="")
+    try:
+        compat = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        return CheckResult(
+            name="vendored pins (compat.json unreadable)", passed=False,
+            why=f"compat.json could not be read: {exc}",
+            fix="Fix the JSON in compat.json.")
+
+    pinned = compat.get("vendored") or {}
+    if not pinned:
+        return CheckResult(name="vendored pins (nothing vendored)",
+                           passed=True, why="", fix="")
+
+    problems = []
+    for rel, want in sorted(pinned.items()):
+        target = repo / rel
+        if not target.exists():
+            problems.append(f"{rel} is pinned but not present")
+            continue
+        blob = target.read_bytes()
+        got_sha = hashlib.sha256(blob).hexdigest()
+        if want.get("sha256") and got_sha != want["sha256"]:
+            problems.append(
+                f"{rel} has drifted: pinned {want['sha256'][:12]}, "
+                f"found {got_sha[:12]} ({len(blob):,} bytes against a "
+                f"pinned {want.get('bytes', '?')})")
+        elif want.get("bytes") and len(blob) != want["bytes"]:
+            problems.append(
+                f"{rel} is {len(blob):,} bytes against a pinned "
+                f"{want['bytes']:,}")
+
+    return CheckResult(
+        name=f"vendored pins ({len(pinned)} pinned)",
+        passed=not problems,
+        why=(
+            "A vendored copy that has drifted from its pin means neither it "
+            "nor the library is authoritative, and the copy in production "
+            "quietly becomes the real one while the library rots untested. "
+            "Measured in this workspace: a vendored library drifted 681 "
+            "lines from its source in one day, in both directions.\n  "
+            + "\n  ".join(problems)
+        ),
+        fix=(
+            "Either re-vendor from the source repo and update compat.json "
+            "with the new sha256, bytes and source_commit, or promote the "
+            "local change into the source repo and re-vendor from there. "
+            "Editing the vendored copy in place and leaving the pin alone "
+            "is the one option that is never right."
+        ),
+    )
+
+
 def check_py_syntax(repo: Path) -> CheckResult:
     """All .py files must parse without syntax errors (py_compile)."""
     import py_compile
@@ -926,6 +998,7 @@ AGENTS_INFRA_CHECKS = {
 }
 
 ALL_CHECKS = [
+    check_vendored_pins,
     check_agents_project_json,
     check_agents_project_md,
     check_update_agents_py,
