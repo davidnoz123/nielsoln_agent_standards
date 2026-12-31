@@ -77,27 +77,22 @@ nothing arriving during a session can be relied on.
    Do not raise one for something you can fix here: a request that the other
    repo reads as noise costs more than the fix would have.
 
-6. **Convening a meeting is not yours to do.**
-   A planning or call-to-action meeting is started by a human.
-   Raise an ordinary request as above and let the operator promote it if it
-   deserves a tracked one.
-
 ---
 
-## What is open
+## Checking again, mid-session
 
 ```
-<python> -c "import irm; print(chr(10).join(irm.meeting_lines()))"
+<python> -c "import irm; print(chr(10).join(irm.lines()))"
 ```
 
-Shows every meeting this workspace holds, in either direction, with who was
-asked, who has read it, who still owes and what each discharge cited.
+One line per outstanding obligation, nothing at all when there is nothing and
+exit 0 either way.
+It is the same list the hook printed, so it is how you confirm a discharge
+registered rather than how you find new work.
 
-⚠️ The `live here` and `watching here` columns say `here` because presence is
-machine-local: those rows are never exported, so one machine knows only its
-own sessions.
-Whether a repo has READ something does travel, being a mark rather than a
-session.
+⚠️ A reply you sent is NOT in this list, and neither is a question you
+ASKED.
+This repo's list is what others have asked of IT.
 
 ---
 
