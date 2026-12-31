@@ -90,9 +90,32 @@ exit 0 either way.
 It is the same list the hook printed, so it is how you confirm a discharge
 registered rather than how you find new work.
 
-⚠️ A reply you sent is NOT in this list, and neither is a question you
-ASKED.
-This repo's list is what others have asked of IT.
+⚠️ IT IS WHAT OTHERS HAVE ASKED OF THIS REPO, and nothing else.
+A reply you sent is not in it, and neither is a question you ASKED.
+
+---
+
+## What this repo asked of others
+
+```
+<python> -c "import irm; print(chr(10).join(irm.sent_lines(irm.sent())))"
+```
+
+The other direction, and NOTHING ELSE REPORTS IT.
+The session-start hook says what this repo owes; it has never said one word
+about a question this repo asked, because `pending()` selects only messages
+where this repo is a RECIPIENT.
+
+Each line names who still owes, or how each recipient ended it: `actioned`,
+`unaffected`, `withdrawn`, `replied` or `closed`.
+
+⚠️ A DISCHARGED ASK STILL SHOWS A THREAD STATE OF `open`, AND THAT IS
+CORRECT. A reply ends a question and only doing the thing ends an action, so
+a conversation can stay open over work that is finished. The discharge is
+printed beside it for exactly that reason. An agent that read `open` alone
+told its human it could not confirm its own correct discharge.
+
+It writes nothing, so it leaves no trace in anybody else's record.
 
 ---
 
