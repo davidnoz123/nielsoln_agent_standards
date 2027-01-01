@@ -69,9 +69,28 @@ is a commit here after that telling.
 An obligation never surfaced in this repo does not block, because nothing
 could have been expected of an agent that was never told.
 
-**When it blocks, it hands you the command already filled in.**
-The id and the commit are substituted, so run the one that is true and finish.
-Do not edit it, and do not answer in prose: the block will not repeat.
+**When it blocks, it hands you the command with the id filled in and the sha
+deliberately blank.**
+Run whichever is true and finish, and do not answer in prose: the block will
+not repeat.
+
+⚠️ FILL THE SHA IN YOURSELF, AND ONLY WITH THE COMMIT THAT DID THE WORK.
+Until 1 January 2027 the hook substituted it for you, using the commit its own
+predicate had just found.
+That commit proves the repo MOVED and says nothing whatever about whether it
+did this work, so the hook was handing over a pre-filled false discharge.
+Measured the day it was withdrawn: `document_reviewer` was offered a one-file
+`AGENTS.md` regeneration as the evidence for two unrelated obligations at
+once, neither of them done.
+A check on a proxy is a reminder carrying a check's authority, which is worse
+than the reminder, because the reminder does not fill in the blank for you.
+
+⚠️ AND NOTHING DOWNSTREAM WOULD HAVE CAUGHT IT.
+`unevidenced()` finds a MISSING artefact and never a wrong one, so a false
+discharge citing a real sha reads as complete to every query in the system,
+for ever.
+If no commit did the work, `actioned` is not the honest answer: do the work,
+or record `unaffected`, or leave it open and say why in a reply.
 
 ⚠️ IT BLOCKS ONCE AND THEN GOES QUIET, by design.
 A second refusal would be a hook blocking the turn it just unblocked, so the
@@ -228,6 +247,8 @@ follows being asked rather than preceding it.
 - Treating the absence of a session-start message as a broken check.
 - Reading that silence as nothing to do, when a meeting and a question you
   asked are both outside it.
-- Answering a Stop block in prose, or editing the command it handed you.
+- Answering a Stop block in prose.
+- Citing a commit that did not do the work, because the hook's output had a
+  blank where a sha goes.
 - Taking a planning meeting's `RESOLVED` as meaning it has been read.
 - Pasting any of this into a repo by hand.
