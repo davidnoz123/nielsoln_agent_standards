@@ -255,6 +255,83 @@ def _get_standards_sha(standards_dir: Path) -> str:
     return "unknown"
 
 
+def check_agents_md_sections_match(repo: Path,
+                                   standards_dir: Path = None) -> CheckResult:
+    """Every declared profile's LOCAL text must appear verbatim in AGENTS.md.
+
+    WARNING: this exists because the SHA check above reads the LABEL and not
+    the contents. `update_agents.py` inlines each section as `content.strip()`
+    under a heading, so the local source text is a substring of a correctly
+    generated AGENTS.md, and that is checkable without the network.
+
+    On 1 January 2027 a regeneration run seconds after a push stamped
+    `Standards SHA: 27899e7` onto a file containing none of 27899e7, because
+    raw.githubusercontent.com was still serving the previous version. The
+    freshness check above reported OK throughout, because the stamp it
+    compares was written from `git rev-parse HEAD` on local disk rather than
+    from what arrived over HTTP. A check on the label cannot see that, and
+    this is the check that can.
+    """
+    # `check_repo` has no standards_dir of its own: it is resolved in main().
+    # This file lives IN the standards repo, so the default is exact and the
+    # caller needs no new parameter.
+    if standards_dir is None:
+        standards_dir = Path(__file__).parent
+    path = repo / "AGENTS.md"
+    cfg_path = repo / "AGENTS.project.json"
+    if not path.exists() or not cfg_path.exists():
+        return CheckResult(
+            name="AGENTS.md (section contents — not applicable)",
+            passed=True, why="", fix="",
+        )
+    try:
+        profiles = json.loads(cfg_path.read_text(encoding="utf-8"))["profiles"]
+    except Exception as exc:
+        return CheckResult(
+            name="AGENTS.md (section contents — config unreadable)",
+            passed=True, warning=True,
+            why=f"Could not read 'profiles' from AGENTS.project.json: {exc}",
+            fix="",
+        )
+
+    content = path.read_text(encoding="utf-8", errors="replace")
+    drift, missing = [], []
+    for profile in profiles:
+        src = standards_dir / (profile + ".md")
+        if not src.exists():
+            missing.append(profile)
+            continue
+        want = src.read_text(encoding="utf-8", errors="replace").strip()
+        if want and want not in content:
+            drift.append((profile, len(want.splitlines())))
+
+    if drift:
+        names = ", ".join(f"{p} ({n} lines)" for p, n in drift)
+        return CheckResult(
+            name=f"AGENTS.md (section contents: {len(drift)} stale)",
+            passed=False,
+            why=(
+                f"AGENTS.md does not contain the current local text of: {names}. "
+                "The embedded SHA may still look correct, because it is written "
+                "from local git HEAD rather than from what update_agents.py "
+                "actually downloaded. Regenerating too soon after a push serves "
+                "the previous version and stamps it with the new SHA."
+            ),
+            fix="Run: python update_agents.py  (it now refuses a stale fetch)",
+        )
+    return CheckResult(
+        name=(
+            f"AGENTS.md (section contents: {len(profiles) - len(missing)} "
+            f"of {len(profiles)} verified against local source)"
+        ),
+        passed=True,
+        warning=bool(missing),
+        why=(f"Not present locally, so unverifiable: {', '.join(missing)}"
+             if missing else ""),
+        fix="",
+    )
+
+
 def check_agents_md_content_fresh(repo: Path, current_sha: str) -> CheckResult:
     """AGENTS.md must have been generated from the current standards HEAD.
 
@@ -273,6 +350,20 @@ def check_agents_md_content_fresh(repo: Path, current_sha: str) -> CheckResult:
         )
 
     content = path.read_text(encoding="utf-8", errors="replace")
+    # An `unverified-<digest>` stamp is update_agents.py reporting that it
+    # wrote content it could not match to any commit, under --allow-stale.
+    # It is a deliberate admission and must not be read as a missing stamp.
+    if re.search(r"Standards SHA:\s*unverified-", content):
+        return CheckResult(
+            name="AGENTS.md (content freshness — generated from unverified source)",
+            passed=False,
+            why=(
+                "AGENTS.md was generated with --allow-stale, so the text it "
+                "carries could not be matched to any standards commit. The "
+                "stamp records a content digest instead of a SHA."
+            ),
+            fix="Run: python update_agents.py  (without --allow-stale)",
+        )
     m = re.search(r"Standards SHA:\s*([0-9a-f]+)", content)
     if not m:
         return CheckResult(
@@ -1092,6 +1183,7 @@ def check_repo(
             report.checks.append(check_github_visibility(repo_path, github_token))
         elif check_fn is check_agents_md_content_fresh:
             report.checks.append(check_agents_md_content_fresh(repo_path, current_standards_sha))
+            report.checks.append(check_agents_md_sections_match(repo_path))
         else:
             report.checks.append(check_fn(repo_path))
     return report

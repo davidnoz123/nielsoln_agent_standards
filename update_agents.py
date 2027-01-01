@@ -20,6 +20,7 @@ import subprocess
 import shutil
 import urllib.request
 import urllib.error
+import hashlib
 
 
 # ---------------------------------------------------------------------------
@@ -160,6 +161,50 @@ def _section_heading(profile_name):
     return f"Profile: {stem}"
 
 
+def _verify_fetched(sections, standards_dir):
+    """Compare each fetched section against the local standards file.
+
+    Returns a list of (profile, served_lines, local_lines) for every section
+    whose fetched text differs from the local file, and [] when all agree.
+    Compared by splitlines(), so a line-ending difference alone is not drift.
+
+    WARNING: the stamp is otherwise a claim and not a measurement. The
+    content comes from `raw_base` over HTTP and `standards_sha` comes from
+    `git rev-parse HEAD` on local disk, which are two independent sources. So
+    a stamp naming a commit the fetched text never contained is not a rare
+    race: on 1 January 2027 a regeneration seconds after a push wrote
+    `Standards SHA: 27899e7` into a file holding none of 27899e7, because
+    raw.githubusercontent.com was still serving the previous version, 825
+    lines against 870 local. Pushing first is necessary and NOT sufficient:
+    `git ls-remote` agreed with local throughout, because the raw endpoint
+    lags its own refs.
+    """
+    if not standards_dir or not os.path.isdir(standards_dir):
+        return []
+    drift = []
+    for profile in sorted(sections):
+        local_path = os.path.join(standards_dir, profile + ".md")
+        if not os.path.exists(local_path):
+            continue
+        with open(local_path, encoding="utf-8") as fh:
+            local_lines = fh.read().splitlines()
+        served_lines = sections[profile].splitlines()
+        if served_lines != local_lines:
+            drift.append((profile, len(served_lines), len(local_lines)))
+    return drift
+
+
+def _content_digest(sections):
+    """Short digest of what was actually fetched, for an honest stamp."""
+    h = hashlib.sha256()
+    for profile in sorted(sections):
+        h.update(profile.encode("utf-8"))
+        for line in sections[profile].splitlines():
+            h.update(line.encode("utf-8"))
+            h.update(b"\n")
+    return h.hexdigest()[:7]
+
+
 def _build_content(sections, config, standards_sha):
     """Assemble the full AGENTS.md string from downloaded sections."""
     raw_base = config["standards_repo_raw_base"].rstrip("/")
@@ -265,6 +310,7 @@ def main(argv=None):
     output_path = None
     dry_run = False
     cli_standards_dir = None
+    allow_stale = False
     i = 0
     while i < len(argv):
         if argv[i] == "--dry-run":
@@ -276,9 +322,13 @@ def main(argv=None):
         elif argv[i] == "--standards-dir" and i + 1 < len(argv):
             cli_standards_dir = argv[i + 1]
             i += 2
+        elif argv[i] == "--allow-stale":
+            allow_stale = True
+            i += 1
         else:
             print(f"ERROR: Unknown argument: {argv[i]}", file=sys.stderr)
-            print("Usage: python update_agents.py [--dry-run] [--output PATH] [--standards-dir PATH]", file=sys.stderr)
+            print("Usage: python update_agents.py [--dry-run] [--output PATH] "
+              "[--standards-dir PATH] [--allow-stale]", file=sys.stderr)
             return 1
 
     repo_root = _find_repo_root()
@@ -313,6 +363,36 @@ def main(argv=None):
         except RuntimeError as exc:
             print(f"FAILED\n  ERROR: {exc}", file=sys.stderr)
             return 1
+
+    # VERIFY WHAT WAS FETCHED BEFORE STAMPING IT. See `_verify_fetched`: the
+    # content and the SHA come from two independent sources, so without this
+    # the stamp records what was ASKED FOR rather than what arrived.
+    drift = _verify_fetched(sections, standards_dir)
+    if drift:
+        print("", file=sys.stderr)
+        print("  STALE: the raw endpoint is serving something other than "
+              "your local standards.", file=sys.stderr)
+        for profile, served_n, local_n in drift:
+            print("    %s: %d lines served, %d local"
+                  % (profile, served_n, local_n), file=sys.stderr)
+        print("  Local standards HEAD is %s, so a stamp naming it would be "
+              "false." % standards_sha, file=sys.stderr)
+        if not allow_stale:
+            print("", file=sys.stderr)
+            print("  Refusing to write. Either the push has not landed yet, "
+                  "in which case wait a", file=sys.stderr)
+            print("  few seconds and re-run, or your local standards are "
+                  "uncommitted or unpushed.", file=sys.stderr)
+            print("  `git ls-remote` agreeing is NOT enough: the raw "
+                  "endpoint lags its own refs.", file=sys.stderr)
+            print("  Use --allow-stale to write anyway; the stamp then says "
+                  "unverified rather than a SHA.", file=sys.stderr)
+            return 1
+        # Asked for anyway, so the stamp must not claim a commit this
+        # content did not come from.
+        standards_sha = "unverified-" + _content_digest(sections)
+        print("  --allow-stale given, stamping %s" % standards_sha,
+              file=sys.stderr)
 
     # Build output content
     content = _build_content(sections, config, standards_sha)
