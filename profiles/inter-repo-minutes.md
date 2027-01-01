@@ -27,16 +27,55 @@ This is that block.
 
 ## What you are told and when
 
-A `SessionStart` hook prints what this repo owes at the start of every
-session, with the exact command to read and to discharge each obligation.
+**Two hooks, at the two ends of a session.**
+Until 1 January 2027 there was one, and this section said the read was the
+only guarantee in the system.
+It no longer is.
 
-**It says nothing when nothing is owed.**
+| hook | when | what it does |
+|---|---|---|
+| `SessionStart` | every session, all four sources | prints what this repo owes, with the command to read and to discharge each |
+| `Stop` | when a turn ends | **blocks once** if this repo owes something, was told about it and has been committed to since |
+
+**The SessionStart read says nothing when nothing is owed.**
 Silence means you owe nothing, not that the check failed.
 
-That read is the only guarantee in the system.
-Anything delivered mid-session is an acceleration of it: a monitor is killed
-by its own timeout, by producing too many events, or by the session ending, so
-nothing arriving during a session can be relied on.
+⚠️ BUT SILENCE IS NOT THE SAME AS NOTHING TO DO.
+Neither hook says one word about a meeting this repo is in, or about a
+question this repo ASKED.
+Both have their own command below, and nothing else reports either.
+
+Anything delivered mid-session is an acceleration of the read: a monitor is
+killed by its own timeout, by producing too many events, or by the session
+ending, so nothing arriving during a session can be relied on.
+
+---
+
+## The Stop hook and what to do when it blocks you
+
+⚠️ IT EXISTS BECAUSE THE REMINDER MEASURABLY DOES NOT WORK.
+Four agents out of four, three subagents and one real billed session, read
+their obligation, did the work, reported it in prose and left the record
+untouched.
+This block already ended with `A reply discharges nothing`, so the failure was
+not wording and a sixth rewording would not have found it out.
+
+So the invariant is checked rather than recalled: a repo that changed after
+being told something should not finish the turn with that thing unanswered.
+
+**It blocks on a narrow predicate**, and all three parts must hold: this repo
+owes the obligation, a `surfaced` or `seen` mark says it was told and there
+is a commit here after that telling.
+An obligation never surfaced in this repo does not block, because nothing
+could have been expected of an agent that was never told.
+
+**When it blocks, it hands you the command already filled in.**
+The id and the commit are substituted, so run the one that is true and finish.
+Do not edit it, and do not answer in prose: the block will not repeat.
+
+⚠️ IT BLOCKS ONCE AND THEN GOES QUIET, by design.
+A second refusal would be a hook blocking the turn it just unblocked, so the
+absence of a second block is not permission to leave the record wrong.
 
 ---
 
@@ -119,10 +158,76 @@ It writes nothing, so it leaves no trace in anybody else's record.
 
 ---
 
+## Meetings
+
+The record carries meetings as well as obligations, and **neither hook
+mentions them**.
+
+```
+<python> -c "import irm; print(chr(10).join(irm.meeting_lines()))"
+```
+
+A meeting has one of two shapes and the difference is what can escape it:
+
+| shape | `needs` | what it can leave behind |
+|---|---|---|
+| `planning` | always empty | a report, once adjourned. No obligation, ever |
+| `call-to-action` | names recipients | a real obligation on each repo named |
+
+⚠️ NOTHING ESCAPES A PLANNING MEETING.
+An obligation arising from one is a DECISION, taken after a human reads the
+report, and never a thing the meeting itself does.
+
+A planning meeting reads `RESOLVED` from the moment it is convened, because
+`RESOLVED` means nothing outstanding and a planning meeting never had
+anything outstanding.
+Read the per-repo lines beside it: `UNREAD` against a participant is the fact
+that matters, and it is not in the state.
+
+To say something in a meeting, reply to it.
+A reply is how a participant is heard, and for a planning meeting it is the
+only thing asked of anyone.
+
+---
+
+## Joining
+
+A repo joins by declaring `profiles/inter-repo-minutes` in
+`AGENTS.project.json`, regenerating `AGENTS.md` and registering the hooks:
+
+```
+<python> <path-to>/inter_repo_minutes.py --install-hook
+```
+
+It merges rather than overwriting, adds alongside any hook already there,
+registers both `SessionStart` and `Stop` and reports each.
+`--uninstall-hook` removes only what it added.
+
+⚠️ THE TWO HALVES BUY DIFFERENT THINGS, and a repo with one is not
+connected.
+The hooks make a repo a LISTENER: told what it owes, checked at the end.
+This generated block is what makes it a SPEAKER, because `irm.send` and
+`irm.sent_lines` appear nowhere else.
+Measured 1 January 2027: three repos carried the hooks, three carried this
+block and of eleven repos in the record exactly ONE had ever asked anybody
+for anything.
+
+⚠️ AND A REPO THAT NEVER JOINS LOSES NOTHING.
+`untold()` classes an ask it never saw as `never_surfaced`, which it reports
+as not that repo's fault.
+The whole cost of a repo being absent falls on whoever asked it, so joining
+follows being asked rather than preceding it.
+
+---
+
 ## Anti-patterns
 
 - Recording `actioned` with no evidence when a commit exists.
   It will appear in `unevidenced()` as exactly what it is.
 - Raising a request for work you could do in this repo.
 - Treating the absence of a session-start message as a broken check.
+- Reading that silence as nothing to do, when a meeting and a question you
+  asked are both outside it.
+- Answering a Stop block in prose, or editing the command it handed you.
+- Taking a planning meeting's `RESOLVED` as meaning it has been read.
 - Pasting any of this into a repo by hand.
