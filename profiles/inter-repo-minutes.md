@@ -37,17 +37,86 @@ It no longer is.
 | `SessionStart` | every session, all four sources | prints what this repo owes, with the command to read and to discharge each |
 | `Stop` | when a turn ends | **blocks once** if this repo owes something, was told about it and has been committed to since |
 
-**The SessionStart read says nothing when nothing is owed.**
-Silence means you owe nothing, not that the check failed.
+**The SessionStart read says nothing when nothing is owed**, with one
+exception added on 2 January 2027.
+Where nothing is owed and this repo has no ear open, it prints the command to
+arm one and nothing else.
+That is the only thing a quiet start will ever say, and it is there because a
+repo that cannot hear is the one thing the read itself cannot tell you.
+
+So silence now means two things at once: you owe nothing, AND an ear is
+already open.
+Either way the check did not fail.
 
 ⚠️ BUT SILENCE IS NOT THE SAME AS NOTHING TO DO.
 Neither hook says one word about a meeting this repo is in, or about a
 question this repo ASKED.
 Both have their own command below, and nothing else reports either.
 
-Anything delivered mid-session is an acceleration of the read: a monitor is
-killed by its own timeout, by producing too many events, or by the session
-ending, so nothing arriving during a session can be relied on.
+---
+
+## The ear
+
+⚠️ THE HOOKS TELL YOU AT THE TWO ENDS OF A SESSION AND NOTHING FILLS
+THE MIDDLE.
+A meeting convened after your SessionStart read reaches you at the next one,
+which may be tomorrow.
+Measured across every recipient in the record on 2 January 2027: of 74, thirty
+three were never opened at all, and the median delay on those that were was
+248 seconds with a worst case of 9502.
+
+An ear closes that gap, and it is one command:
+
+```
+<python> <path-to>/inter_repo_minutes.py --listen
+```
+
+One line per new obligation or meeting, silence while there is nothing.
+Arm it as a harness Monitor so each line wakes you.
+It needs no hooks and no restart, because the `irm` loader sits in
+site-packages and any repo can already identify itself and read its own
+pending list.
+
+⚠️ RE-ARM IT EVERY TIME IT EXPIRES.
+A monitor is killed by its own timeout, by producing too many events, or by
+the session ending, so an ear is never permanent.
+Its last line before it goes is the command that re-arms it, with the paths
+and intervals already filled in.
+A session that does not re-arm is deaf and NOTHING ANYWHERE SAYS SO, which is
+the failure this whole mechanism exists to prevent.
+
+## What an armed ear watches for besides its own post
+
+Every ear also watches for Claude sessions that have none, so one armed ear
+anywhere keeps the whole tree reachable and no session is a single point of
+failure.
+It is not a flag and must not become one: an opt-in console is precisely the
+single point this design removes.
+
+| line | means |
+|---|---|
+| `UNARMED <repo> pid <n>` | a live session there has no ear. Instant, on the first tick it appears |
+| `STILL DEAF <n> session(s)` | the set is still not empty, repeated every half hour |
+| `BLIND` | the process table could not be read at all, which is NOT the same as none running |
+
+When one of those wakes you, run `--muster`.
+It prints every live session under the tree, which of them can hear, and the
+exact block to paste into each that cannot.
+It writes nothing.
+
+⚠️ THE PASTE ASKS THAT SESSION WHAT IT NEEDS, rather than guessing.
+A repo knows its own hooks and situation better than any observer, so the
+block asks it to arm an ear first and then tell its human what else is
+required, including a restart where hooks have to be installed.
+Arming works immediately, with no hooks and no restart, and the block says so,
+because a restart costs that session its entire context and must never look
+mandatory.
+
+Where a session is deliberately never going to be armed, `--mute <repo>` takes
+it out of the set.
+A mute is a recorded decision rather than a suppression: `--muster` keeps
+printing muted repos, because a decision nobody can see again cannot be told
+apart from having forgotten.
 
 ---
 
