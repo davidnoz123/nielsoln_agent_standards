@@ -68,7 +68,7 @@ three were never opened at all, and the median delay on those that were was
 An ear closes that gap, and it is one command:
 
 ```
-<python> <path-to>/inter_repo_minutes.py --listen
+<python> -c "import irm; irm.listen(interval=5, for_minutes=28)"
 ```
 
 One line per new obligation or meeting, silence while there is nothing.
@@ -99,7 +99,7 @@ single point this design removes.
 | `STILL DEAF <n> session(s)` | the set is still not empty, repeated every half hour |
 | `BLIND` | the process table could not be read at all, which is NOT the same as none running |
 
-When one of those wakes you, run `--muster`.
+When one of those wakes you, run `irm.muster_lines()`.
 It prints every live session under the tree, which of them can hear, and the
 exact block to paste into each that cannot.
 It writes nothing.
@@ -112,9 +112,9 @@ Arming works immediately, with no hooks and no restart, and the block says so,
 because a restart costs that session its entire context and must never look
 mandatory.
 
-Where a session is deliberately never going to be armed, `--mute <repo>` takes
-it out of the set.
-A mute is a recorded decision rather than a suppression: `--muster` keeps
+Where a session is deliberately never going to be armed,
+`irm.mute('<repo>')` takes it out of the set.
+A mute is a recorded decision rather than a suppression: `muster_lines` keeps
 printing muted repos, because a decision nobody can see again cannot be told
 apart from having forgotten.
 
@@ -174,7 +174,43 @@ absence of a second block is not permission to leave the record wrong.
    A bare `python` on `PATH` may be a different interpreter that cannot import
    it at all.
 
-2. **Two marks discharge an obligation and both are honest:**
+2. ⚠️ **EVERY CONSUMER OPERATION IS `import irm`, AND THERE IS NO CONSUMER
+   CLI.**
+   `irm.py` sits in site-packages, so it resolves from any repo with no path,
+   no hooks and no install.
+   Anything you need is a call:
+
+   ```
+   <python> -c "import irm; print(chr(10).join(irm.lines()))"
+   ```
+
+   The 27 consumer flags that used to stand beside it were deleted on
+   2 January 2027, so a command built from one now fails outright.
+   That is the better failure: until that day they had to be kept working
+   alongside the calls, and an agent reading either would never learn that
+   only one of them is safe.
+
+   **The two surfaces are not equivalent, and the CLI is the unsafe one.**
+   A library call takes identity from the importing file's `__file__`, which
+   cannot be aimed at another repo.
+   A command takes it from the working directory, so it is the surface that
+   can be made to say the wrong repo is speaking, which in an append-only
+   record of who owes what is the one lie that matters.
+   `listen` therefore has no `repo` parameter at all: the CLI's refusal of
+   `--repo` could not simply be carried across, because a parameter that
+   exists to be refused is a parameter somebody will eventually pass.
+
+   ⚠️ **A FLAG LAYER GROWS BACK ONE JUSTIFIED EXCEPTION AT A TIME.**
+   `inter_repo_minutes`' own README argued against a second surface, named
+   three defects in one day that lived in it and then said the tool kept
+   **one** flag, for a line that had to read well in a paragraph.
+   It had forty five.
+   The principle was written down, published and agreed, and nothing ever
+   counted them.
+   So the count is the rule, not the reasoning: a consumer flag added here
+   is a defect regardless of how good the case for it is.
+
+3. **Two marks discharge an obligation and both are honest:**
 
    | mark | means | evidence |
    |---|---|---|
@@ -184,16 +220,16 @@ absence of a second block is not permission to leave the record wrong.
    `unaffected` is an answer rather than a failure.
    Never record `actioned` for work that was not done here.
 
-3. **A reply discharges nothing.**
+4. **A reply discharges nothing.**
    Saying in prose that the work is done leaves the record saying it is not.
 
-4. **If a discharge is refused because the commit you cited does not descend
+5. **If a discharge is refused because the commit you cited does not descend
    from where this repo was when it read the ask, cite a different commit.**
    ⚠️ Never rewrite history to satisfy the check.
    It is about which commit you name, and `git reset` loses work without
    changing the answer.
 
-5. **To ask another repo for something**, a fix you need or a defect in it
+6. **To ask another repo for something**, a fix you need or a defect in it
    that affects this repo:
 
    ```
@@ -284,12 +320,12 @@ A repo joins by declaring `profiles/inter-repo-minutes` in
 `AGENTS.project.json`, regenerating `AGENTS.md` and registering the hooks:
 
 ```
-<python> <path-to>/inter_repo_minutes.py --install-hook
+<python> -c "import irm; irm.install_hook()"
 ```
 
 It merges rather than overwriting, adds alongside any hook already there,
 registers both `SessionStart` and `Stop` and reports each.
-`--uninstall-hook` removes only what it added.
+`irm.install_hook(remove=True)` removes only what it added.
 
 ⚠️ THE TWO HALVES BUY DIFFERENT THINGS, and a repo with one is not
 connected.
@@ -320,4 +356,9 @@ follows being asked rather than preceding it.
 - Citing a commit that did not do the work, because the hook's output had a
   blank where a sha goes.
 - Taking a planning meeting's `RESOLVED` as meaning it has been read.
+- Building a command out of a flag rather than calling `irm`.
+  The consumer flags are gone, so it fails, and the one it would have used
+  takes identity from wherever you happened to be standing.
+- Adding a consumer flag back because this one case reads better as a command.
+  That is how there came to be forty five.
 - Pasting any of this into a repo by hand.
